@@ -477,13 +477,18 @@ end
     margin_error(sol::CurveFitSolution, alpha = 0.05; absolute_sigma = false, rtol = NaN, atol = 0)
 
 Returns the margin of error of the fitted coefficients, computed as
-`stderror(sol) * t` where `t` is the critical value of the t-distribution for `1 - alpha / 2`.
-See [`vcov`](@ref) for the meaning of `absolute_sigma`.
+`stderror(sol) * c` where `c` is the critical value for `1 - alpha / 2`.
+The normal distribution is used when `absolute_sigma = true`; otherwise the
+t-distribution with residual degrees of freedom is used. See [`vcov`](@ref)
+for the meaning of `absolute_sigma`.
 """
 function margin_error(sol::CurveFitSolution, alpha = 0.05; absolute_sigma::Bool = false, rtol::Real = NaN, atol::Real = 0)
     std_errors = stderror(sol; absolute_sigma, rtol, atol)
-    dist = TDist(dof_residual(sol))
-    critical_values = quantile(dist, 1 - alpha / 2)
+    critical_values = if absolute_sigma
+        quantile(Normal(), 1 - alpha / 2)
+    else
+        quantile(TDist(dof_residual(sol)), 1 - alpha / 2)
+    end
     return std_errors * critical_values
 end
 
