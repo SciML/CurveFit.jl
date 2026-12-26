@@ -431,7 +431,6 @@ This algorithm is from
 end
 
 ## Internal types for dispatch
-struct __FallbackLinearFitAlgorithm <: AbstractCurveFitAlgorithm end
 @concrete struct __FallbackNonlinearFitAlgorithm <: AbstractCurveFitAlgorithm
     alg <: Union{Nothing, AbstractNonlinearAlgorithm}
 end
