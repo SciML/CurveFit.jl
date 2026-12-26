@@ -6,7 +6,7 @@ using StatsAPI: coef, confint, dof, dof_residual, fitted, nobs, predict, residua
 using NonlinearSolveFirstOrder
 using LinearAlgebra
 using LinearSolve
-using Distributions: TDist, quantile
+using Distributions: Normal, TDist, quantile
 
 @testset "StatsAPI Integration" begin
     @testset "Linear Fit" begin
@@ -285,6 +285,16 @@ using Distributions: TDist, quantile
 
         @test residuals(sol) ≈ residuals(sol; weighted = false) ./ sigma
         @test vcov(sol) ≈ vcov(sol; absolute_sigma = true) .* mse(sol)
+
+        for level in (0.9, 0.95, 0.99)
+            z = quantile(Normal(), (1 + level) / 2)
+            t = quantile(TDist(3), (1 + level) / 2)
+            for (absolute_sigma, critical) in ((true, z), (false, t))
+                intervals = confint(sol; level, absolute_sigma)
+                expected = stderror(sol; absolute_sigma) .* critical
+                @test [(hi - lo) / 2 for (lo, hi) in intervals] ≈ expected
+            end
+        end
     end
 
     @testset "Residual-style problems (y = nothing)" begin
