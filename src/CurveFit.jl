@@ -51,17 +51,16 @@ export mse, margin_error
 export isconverged
 
 @setup_workload begin
-    x_range = 1.0:10.0
-    x_array = collect(1.0:10.0)
-    fn(a, x) = @. a[1] + a[2] * x^a[3]
+    x = collect(1.0:10.0)
+    model = ScalarModel((a, x) -> a[1] + a[2] * x^a[3])
     a0 = [3.0, 2.0, 0.7]
-    y = fn(a0, x_range)
+    y = model(a0, x)
+    fit_data = CurveFitProblem(x, y)
 
     @compile_workload begin
-        prob = NonlinearCurveFitProblem(fn, [0.5, 0.5, 0.5], x_range, y)
-        solve(prob)
+        solve(fit_data, LinearCurveFitAlgorithm())
 
-        prob = NonlinearCurveFitProblem(fn, [0.5, 0.5, 0.5], x_array, y)
+        prob = NonlinearCurveFitProblem(model, [0.5, 0.5, 0.5], x, y)
         solve(prob)
     end
 end
