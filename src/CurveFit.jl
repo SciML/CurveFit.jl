@@ -1,5 +1,8 @@
 module CurveFit
 
+# Load before the solver stack to reduce method invalidations during import.
+using Distributions: TDist, quantile
+
 using CommonSolve: CommonSolve, init, solve!, solve
 using ConcreteStructs: @concrete
 using InverseFunctions: inverse
@@ -16,7 +19,6 @@ using SciMLBase: SciMLBase, AbstractNonlinearAlgorithm, AbstractLinearAlgorithm,
     NonlinearFunction, LinearProblem, NonlinearLeastSquaresProblem, reinit!
 using DifferentiationInterface: DifferentiationInterface
 using ADTypes: AutoForwardDiff
-using Distributions: TDist, quantile
 using StatsAPI: StatsAPI, coef, residuals, nobs, dof, dof_residual, rss, vcov, stderror
 
 # Abstract base class for fitting data
