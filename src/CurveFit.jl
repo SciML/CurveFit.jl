@@ -19,12 +19,6 @@ using ADTypes: AutoForwardDiff
 using Distributions: TDist, quantile
 using StatsAPI: StatsAPI, coef, residuals, nobs, dof, dof_residual, rss, vcov, stderror
 
-# Abstract base class for fitting data
-abstract type AbstractApproxFit end
-
-# Abstract class for least squares fitting of data
-abstract type AbstractLeastSquares <: AbstractApproxFit end
-
 include("common_interface.jl")
 
 include("linfit.jl")
