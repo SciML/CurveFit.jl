@@ -7,13 +7,42 @@ function (rpoly::RationalPolynomial)(x::Number)
     return evalpoly(x, rpoly.numerator) / evalpoly(x, rpoly.denominator)
 end
 
-function __linear_rational_matrix!(A, x, y, p, q)
-    @inbounds for i in axes(x, 1)
+function __linear_rational_matrix!(A::AbstractMatrix{T}, x::AbstractVector{T}, y, p, q) where {T}
+    rows = axes(x, 1)
+    @inbounds @simd for i in rows
         A[i, 1] = true
-        @simd ivdep for k in 1:p
+    end
+
+    previous = 1
+    @inbounds for k in 1:max(p, q)
+        column = (k <= p ? 1 : p + 1) + k
+        @simd for i in rows
+            A[i, column] = k == 1 ? x[i] : A[i, previous] * x[i]
+        end
+        previous = column
+    end
+    @inbounds for k in 1:q
+        column = p + k + 1
+        power_column = k <= p ? k + 1 : column
+        @simd for i in rows
+            A[i, column] = -y[i] * A[i, power_column]
+        end
+    end
+    return
+end
+
+function __linear_rational_matrix!(A, x, y, p, q)
+    rows = axes(x, 1)
+    @inbounds @simd for i in rows
+        A[i, 1] = true
+    end
+    @inbounds for k in 1:p
+        @simd for i in rows
             A[i, k + 1] = x[i]^k
         end
-        @simd ivdep for k in 1:q
+    end
+    @inbounds for k in 1:q
+        @simd for i in rows
             A[i, p + 1 + k] = -y[i] * x[i]^k
         end
     end

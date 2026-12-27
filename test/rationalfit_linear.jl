@@ -19,3 +19,27 @@ using LinearSolve, LinearAlgebra
 
     @test sol(x) ≈ y atol = 1.0e-8
 end
+
+@testset "Rational design matrix" begin
+    @testset for T in (Float32, Float64, Rational{Int}), (p, q) in ((0, 0), (0, 3), (3, 0), (2, 3), (3, 2))
+        x = T[-2, -0.0, 0, 3]
+        y = T[3, -4, 5, 0]
+        A = Matrix{T}(undef, length(x), p + q + 1)
+        expected = hcat(fill(one(T), length(x)), (x .^ k for k in 1:p)..., (-y .* x .^ k for k in 1:q)...)
+        CurveFit.__linear_rational_matrix!(A, x, y, p, q)
+        @test isequal(A, expected)
+    end
+
+    A = Matrix{Int}(undef, 1, 3)
+    CurveFit.__linear_rational_matrix!(A, [0.5], [4.0], 0, 2)
+    @test A == [1 -2 -1]
+    @test_throws InexactError CurveFit.__linear_rational_matrix!(A, [0.5], [1.0], 0, 2)
+
+    empty_matrix = Matrix{Float64}(undef, 0, 3)
+    CurveFit.__linear_rational_matrix!(empty_matrix, Float64[], Float64[], 1, 1)
+    @test isempty(empty_matrix)
+
+    wide = Matrix{Float64}(undef, 1, 5)
+    CurveFit.__linear_rational_matrix!(wide, [1.0e100], [1.0e-100], 0, 4)
+    @test wide[1, end] == -Inf
+end
