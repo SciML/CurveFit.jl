@@ -207,12 +207,21 @@ function CommonSolve.solve!(cache::ExpSumFitCache)
     end
     backing = (; k, p, λ)
 
-    y_pred = k .+ vec(sum(exp.(cache.prob.x * λ') .* p'; dims = 2))
-    resid = cache.prob.y .- y_pred
+    resid = __expsum_residuals(cache.prob.x, cache.prob.y, k[], p, λ)
 
     return CurveFitSolution(
         cache.alg, NamedArrayPartition(backing), resid, cache.prob, ReturnCode.Success, nothing
     )
+end
+
+function __expsum_residuals(x, y, k, p, λ)
+    return broadcast(x, y) do xi, yi
+        prediction = zero(k)
+        @inbounds for j in eachindex(p, λ)
+            prediction += exp(xi * conj(λ[j])) * conj(p[j])
+        end
+        yi - (k + prediction)
+    end
 end
 
 function __eval_expsum(sol::CurveFitSolution{<:ExpSumFitAlgorithm}, x)
