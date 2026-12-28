@@ -27,6 +27,7 @@ using Test
     @test sol.u.k[] ≈ -1 rtol = 2.0e-6
     @test sol(x) ≈ y rtol = 2.0e-6
     @test sol(x[1]) ≈ y[1] rtol = 2.0e-6
+    @test sol.resid ≈ y .- sol(x) atol = 1.0e-12
 
     # decay curve
     fs, ts, ω₀, τ = 20.0e3, 0.2, 6283.2, 0.0322
@@ -38,10 +39,25 @@ using Test
 
     y_fit = sol(t)
     @test isapprox(y, y_fit, rtol = 9.0e-3)
+    (; k, p, λ) = sol.u
+    @test eltype(sol.resid) <: Complex
+    @test sol.resid ≈ y .- (k .+ vec(sum(exp.(prob.x * λ') .* p'; dims = 2))) atol = 1.0e-12
+
     sol = solve(prob, ExpSumFitAlgorithm(; n = 2, m = 4))
     y_fit = sol(t)
     @test isapprox(y, y_fit, rtol = 6.0e-4)
     sol = solve(prob, ExpSumFitAlgorithm(; n = 2, m = 6))
     y_fit = sol(t)
     @test isapprox(y, y_fit, rtol = 5.0e-5)
+end
+
+@testset "ExpSumFit residuals" begin
+    x = [0.0, 0.25, 0.5]
+    y = [1.0, 2.0, 3.0]
+    k, p, λ = 0.5, [1 + 2im], [-1 + 2im]
+    resid = CurveFit.__expsum_residuals(x, y, k, p, λ)
+    @test resid ≈ y .- (k .+ vec(sum(exp.(x * λ') .* p'; dims = 2)))
+    @test imag(resid[1]) == 2
+    @test isempty(CurveFit.__expsum_residuals(Float64[], Float64[], k, p, λ))
+    @test_throws DimensionMismatch CurveFit.__expsum_residuals(x, y[1:2], k, p, λ)
 end
