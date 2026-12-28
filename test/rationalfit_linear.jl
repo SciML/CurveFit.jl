@@ -41,7 +41,7 @@ end
 end
 
 @testset "Rational design matrix" begin
-    @testset for T in (Float32, Float64, Rational{Int}), (p, q) in ((0, 0), (0, 3), (3, 0), (2, 3), (3, 2))
+    @testset for T in (Float32, Float64, Rational{Int}), (p, q) in ((0, 0), (0, 3), (3, 0), (2, 3), (3, 2), (5, 5))
         x = T[-2, -0.0, 0, 3]
         y = T[3, -4, 5, 0]
         A = Matrix{T}(undef, length(x), p + q + 1)

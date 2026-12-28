@@ -30,6 +30,20 @@ function __linear_rational_matrix!(
             A[i, column] = -y[i] * A[i, power_column]
         end
     end
+    if T === Float64
+        # Integer powers of negative zero can differ from repeated multiplication.
+        @inbounds for i in rows
+            xi = x[i]
+            if isequal(xi, -0.0)
+                for k in 1:p
+                    A[i, k + 1] = xi^k
+                end
+                for k in 1:q
+                    A[i, p + k + 1] = -y[i] * xi^k
+                end
+            end
+        end
+    end
     return
 end
 
