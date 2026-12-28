@@ -2,6 +2,26 @@ using CurveFit
 using CommonSolve: init, solve, solve!
 using Test
 using LinearSolve, LinearAlgebra
+using SparseArrays: spzeros, findnz
+
+struct TestInterval <: Real
+    lo::Float64
+    hi::Float64
+end
+
+Base.convert(::Type{TestInterval}, x::Real) = TestInterval(x, x)
+Base.convert(::Type{TestInterval}, x::TestInterval) = x
+Base.promote_rule(::Type{TestInterval}, ::Type{Float64}) = TestInterval
+Base.:+(a::TestInterval, b::TestInterval) = TestInterval(a.lo + b.lo, a.hi + b.hi)
+Base.:-(a::TestInterval, b::TestInterval) = TestInterval(a.lo - b.hi, a.hi - b.lo)
+function Base.:*(a::TestInterval, b::TestInterval)
+    return TestInterval(extrema((a.lo * b.lo, a.lo * b.hi, a.hi * b.lo, a.hi * b.hi))...)
+end
+Base.:/(a::TestInterval, b::TestInterval) = a * TestInterval(inv(b.hi), inv(b.lo))
+function Base.:^(x::TestInterval, k::Integer)
+    lo, hi = extrema((x.lo^k, x.hi^k))
+    return TestInterval(iseven(k) && k > 0 && x.lo <= 0 <= x.hi ? 0.0 : lo, hi)
+end
 
 @testset "Linear Rational fit" begin
     x = range(1, stop = 10, length = 10)
@@ -42,4 +62,59 @@ end
     wide = Matrix{Float64}(undef, 1, 5)
     CurveFit.__linear_rational_matrix!(wide, [1.0e100], [1.0e-100], 0, 4)
     @test wide[1, end] == -Inf
+end
+
+@testset "Rational design matrix fallbacks and reuse" begin
+    @testset "Interval powers" begin
+        x = [TestInterval(-2, 3), TestInterval(1, 2), TestInterval(-3, -1), TestInterval(0, 0)]
+        y = [1.0, 2.0, 3.0, 4.0]
+        squares = [TestInterval(0, 9), TestInterval(1, 4), TestInterval(1, 9), TestInterval(0, 0)]
+        expected = hcat(fill(TestInterval(1, 1), length(x)), x, squares, -y .* x)
+        A = similar(expected)
+        CurveFit.__linear_rational_matrix!(A, x, y, 2, 1)
+        @test all(map(===, A, expected))
+
+        alg = LinearSolveFunction(
+            (A, b, u, args...; kwargs...) -> begin
+                @test all(map(===, A, expected))
+                return u
+            end
+        )
+        sol = solve(CurveFitProblem(x, y), RationalPolynomialFitAlgorithm(2, 1, alg))
+        @test sol.u == zeros(4)
+    end
+
+    @testset "Sparse denominator columns" begin
+        x = [-2.0, 3.0, 1.0]
+        y = [0.0, 0.0, 2.0]
+        p, q = 1, 3
+        A = spzeros(length(x), p + q + 1)
+        expected = copy(A)
+        for i in eachindex(x)
+            expected[i, 1] = 1
+            for k in 1:p
+                expected[i, k + 1] = x[i]^k
+            end
+            for k in 1:q
+                expected[i, p + k + 1] = -y[i] * x[i]^k
+            end
+        end
+        CurveFit.__linear_rational_matrix!(A, x, y, p, q)
+        @test findnz(A) == findnz(expected)
+    end
+
+    @testset "Dense buffer refill" begin
+        x = [-2.0, 3.0, 1.0]
+        y = [1.0, 0.0, -2.0]
+        p, q = 1, 3
+        A = Matrix{Float64}(undef, length(x), p + q + 1)
+        CurveFit.__linear_rational_matrix!(A, x, y, p, q)
+        x .= (4.0, -1.0, 0.0)
+        y .= (0.0, 2.0, 3.0)
+        expected = hcat(ones(length(x)), (x .^ k for k in 1:p)..., (-y .* x .^ k for k in 1:q)...)
+        CurveFit.__linear_rational_matrix!(A, x, y, p, q)
+        @test isequal(A, expected)
+        @test x == [4.0, -1.0, 0.0]
+        @test y == [0.0, 2.0, 3.0]
+    end
 end

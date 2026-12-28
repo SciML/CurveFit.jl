@@ -7,7 +7,9 @@ function (rpoly::RationalPolynomial)(x::Number)
     return evalpoly(x, rpoly.numerator) / evalpoly(x, rpoly.denominator)
 end
 
-function __linear_rational_matrix!(A::AbstractMatrix{T}, x::AbstractVector{T}, y, p, q) where {T}
+function __linear_rational_matrix!(
+        A::DenseMatrix{T}, x::AbstractVector{T}, y, p, q
+    ) where {T <: Union{Float16, Float32, Float64, BigFloat, Complex{<:Union{Float16, Float32, Float64, BigFloat}}, Rational, Integer}}
     rows = axes(x, 1)
     @inbounds @simd for i in rows
         A[i, 1] = true
