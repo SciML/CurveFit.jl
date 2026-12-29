@@ -51,3 +51,20 @@ end
     @test sol_iip.u ≈ sol_pred.u
     @test sol_iip.resid ≈ sol_pred.resid
 end
+
+@testset "Invalid sigma" begin
+    x = collect(1.0:4.0)
+    y = 2 .* x
+    model(u, x) = u[1] .* x
+    # A negative value would act like its absolute value, and zero or NaN spoil the fit.
+    for bad in (-1.0, 0.0, NaN)
+        sigma = [1.0, bad, 1.0, 1.0]
+        @test_throws ArgumentError CurveFitProblem(x, y; sigma)
+        @test_throws ArgumentError NonlinearCurveFitProblem(model, [1.0], x, y, sigma)
+        cache = init(NonlinearCurveFitProblem(model, [1.0], x, y, ones(4)))
+        @test_throws ArgumentError reinit!(cache; sigma)
+    end
+    # An infinite error leaves a point out.
+    sol = solve(NonlinearCurveFitProblem(model, [1.0], x, [2.0, 99.0, 6.0, 8.0], [1.0, Inf, 1.0, 1.0]))
+    @test only(sol.u) ≈ 2
+end

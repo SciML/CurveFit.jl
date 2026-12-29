@@ -82,6 +82,7 @@ function SciMLBase.reinit!(cache::GenericNonlinearCurveFitCache; u0 = nothing, x
     if !isnothing(sigma)
         @assert !isnothing(cache.sigma) "cannot reinit `sigma` for a problem created without a `sigma`"
         @assert size(sigma) == size(cache.sigma) "reiniting `sigma` must keep the same size"
+        check_sigma(sigma)
         copyto!(cache.sigma, sigma)
     end
 
