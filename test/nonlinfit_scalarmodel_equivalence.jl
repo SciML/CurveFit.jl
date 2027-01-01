@@ -20,7 +20,7 @@ using SciMLBase
     # Scalar form with ScalarModel
     fn_scalar(a, x) = a[1] + a[2] * x^a[3]
 
-    prob_scalar = NonlinearCurveFitProblem(ScalarModel(fn_scalar), u0, x, y)
+    prob_scalar = @inferred NonlinearCurveFitProblem(ScalarModel(fn_scalar), u0, x, y)
     sol_scalar = solve(prob_scalar)
 
     # Both should give the same result

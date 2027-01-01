@@ -178,6 +178,10 @@ end
 # When called with scalar data (for single-point evaluation), call directly
 (sm::ScalarModel)(params, x::Number) = sm.f(params, x)
 
+function NonlinearCurveFitProblem(f::ScalarModel, u0, x, y = nothing, sigma = nothing; lb = nothing, ub = nothing)
+    return NonlinearCurveFitProblem(NonlinearFunction{true}(f), u0, x, y, sigma; lb, ub)
+end
+
 # Algorithms
 @concrete struct LinearCurveFitAlgorithm <: AbstractCurveFitAlgorithm
     xfun <: Function
@@ -431,7 +435,6 @@ This algorithm is from
 end
 
 ## Internal types for dispatch
-struct __FallbackLinearFitAlgorithm <: AbstractCurveFitAlgorithm end
 @concrete struct __FallbackNonlinearFitAlgorithm <: AbstractCurveFitAlgorithm
     alg <: Union{Nothing, AbstractNonlinearAlgorithm}
 end
