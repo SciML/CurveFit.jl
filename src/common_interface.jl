@@ -53,6 +53,12 @@ function sigma_not_supported(prob::CurveFitProblem)
     return
 end
 
+function check_sigma(sigma)
+    isnothing(sigma) || all(s -> s > zero(s), sigma) ||
+        throw(ArgumentError("`sigma` holds standard deviations and must be positive"))
+    return
+end
+
 function bounds_not_supported(prob::CurveFitProblem)
     @assert isnothing(prob.lb) && isnothing(prob.ub) "Passing bounds (lb/ub) is not supported for this algorithm"
     return
@@ -63,6 +69,8 @@ function CurveFitProblem(x, y; nlfunc = nothing, u0 = nothing, sigma = nothing, 
         @assert ndims(x) == ndims(y) == 1 "x and y must be 1-dimensional arrays for linear \
                                        problems (`nlfunc` is `nothing`)"
     end
+
+    check_sigma(sigma)
 
     return CurveFitProblem(x, y, sigma, nlfunc, u0, lb, ub)
 end
