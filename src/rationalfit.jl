@@ -18,8 +18,21 @@ function __linear_rational_matrix!(
     previous = 1
     @inbounds for k in 1:max(p, q)
         column = (k <= p ? 1 : p + 1) + k
-        @simd for i in rows
-            A[i, column] = k == 1 ? x[i] : A[i, previous] * x[i]
+        if k == 1
+            @simd for i in rows
+                A[i, column] = x[i]
+            end
+        else
+            @simd for i in rows
+                A[i, column] = A[i, previous] * x[i]
+            end
+            if T <: Union{Float16, Float32, Float64, BigFloat, ComplexF16, ComplexF32, ComplexF64, Complex{BigFloat}}
+                for i in rows
+                    if !isfinite(A[i, column])
+                        A[i, column] = x[i]^k
+                    end
+                end
+            end
         end
         previous = column
     end
@@ -30,7 +43,7 @@ function __linear_rational_matrix!(
             A[i, column] = -y[i] * A[i, power_column]
         end
     end
-    if T === Float64
+    if T === Float64 && (p > 0 || q > 0)
         # Integer powers of negative zero can differ from repeated multiplication.
         @inbounds for i in rows
             xi = x[i]

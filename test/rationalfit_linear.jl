@@ -1,7 +1,7 @@
 using CurveFit
 using CommonSolve: init, solve, solve!
 using Test
-using LinearSolve, LinearAlgebra
+using LinearSolve, LinearAlgebra, SciMLBase
 using SparseArrays: spzeros, findnz
 
 struct TestInterval <: Real
@@ -116,5 +116,67 @@ end
         @test isequal(A, expected)
         @test x == [4.0, -1.0, 0.0]
         @test y == [0.0, 2.0, 3.0]
+    end
+end
+
+@testset "Rational design matrix overflow fallback" begin
+    @testset "ComplexF16 degree 6" begin
+        x = ComplexF16[0, 1, im, -1, -im, 2, ComplexF16(6.203, 1.446)]
+        y = fill(ComplexF16(0.125), 7)
+        expected_last = -0.125 * ComplexF64(x[end])^6
+        seen = Ref{Bool}(false)
+        alg = LinearSolveFunction(
+            (A, b, u, args...; kwargs...) -> begin
+                @test all(isfinite, A)
+                @test isapprox(ComplexF64(A[end, end]), expected_last; rtol = 2 * eps(Float16))
+                seen[] = true
+                return A \ b
+            end
+        )
+        sol_cb = solve(CurveFitProblem(x, y), RationalPolynomialFitAlgorithm(0, 6, alg))
+        @test seen[]
+        @test isapprox(sol_cb(x[1]), ComplexF16(0.125); atol = 1.0e-3)
+        @test isapprox(sol_cb(x[end]), ComplexF16(0.125); atol = 1.0e-3)
+
+        sol_qr = solve(
+            CurveFitProblem(x, y), RationalPolynomialFitAlgorithm(0, 6, QRFactorization(ColumnNorm()))
+        )
+        @test SciMLBase.successful_retcode(sol_qr)
+        @test all(isfinite, sol_qr(x))
+        @test isapprox(sol_qr(x), y; atol = 1.0e-2)
+    end
+
+    @testset "Float32 degree 12" begin
+        x = Float32[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 1625.4987f0]
+        y = fill(1.0f-22, length(x))
+        expected_last = -y[end] * x[end]^12
+        seen = Ref{Bool}(false)
+        alg = LinearSolveFunction(
+            (A, b, u, args...; kwargs...) -> begin
+                @test all(isfinite, A)
+                @test A[end, end] == expected_last
+                seen[] = true
+                return fill!(similar(u), 0)
+            end
+        )
+        solve(CurveFitProblem(x, y), RationalPolynomialFitAlgorithm(0, 12, alg))
+        @test seen[]
+    end
+
+    @testset "Float64 degree 15" begin
+        x = vcat(collect(0.0:14.0), 3.550703192779521e20)
+        y = fill(1.0e-200, length(x))
+        expected_last = -y[end] * x[end]^15
+        seen = Ref{Bool}(false)
+        alg = LinearSolveFunction(
+            (A, b, u, args...; kwargs...) -> begin
+                @test all(isfinite, A)
+                @test A[end, end] == expected_last
+                seen[] = true
+                return fill!(similar(u), 0)
+            end
+        )
+        solve(CurveFitProblem(x, y), RationalPolynomialFitAlgorithm(0, 15, alg))
+        @test seen[]
     end
 end
