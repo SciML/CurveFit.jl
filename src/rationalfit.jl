@@ -7,13 +7,71 @@ function (rpoly::RationalPolynomial)(x::Number)
     return evalpoly(x, rpoly.numerator) / evalpoly(x, rpoly.denominator)
 end
 
-function __linear_rational_matrix!(A, x, y, p, q)
-    @inbounds for i in axes(x, 1)
+function __linear_rational_matrix!(
+        A::DenseMatrix{T}, x::AbstractVector{T}, y, p, q
+    ) where {T <: Union{Float16, Float32, Float64, BigFloat, Complex{<:Union{Float16, Float32, Float64, BigFloat}}, Rational, Integer}}
+    rows = axes(x, 1)
+    @inbounds @simd for i in rows
         A[i, 1] = true
-        @simd ivdep for k in 1:p
+    end
+
+    previous = 1
+    @inbounds for k in 1:max(p, q)
+        column = (k <= p ? 1 : p + 1) + k
+        if k == 1
+            @simd for i in rows
+                A[i, column] = x[i]
+            end
+        else
+            @simd for i in rows
+                A[i, column] = A[i, previous] * x[i]
+            end
+            if T <: Union{Float16, Float32, Float64, BigFloat, ComplexF16, ComplexF32, ComplexF64, Complex{BigFloat}}
+                for i in rows
+                    if !isfinite(A[i, column])
+                        A[i, column] = x[i]^k
+                    end
+                end
+            end
+        end
+        previous = column
+    end
+    @inbounds for k in 1:q
+        column = p + k + 1
+        power_column = k <= p ? k + 1 : column
+        @simd for i in rows
+            A[i, column] = -y[i] * A[i, power_column]
+        end
+    end
+    if T === Float64 && (p > 0 || q > 0)
+        # Integer powers of negative zero can differ from repeated multiplication.
+        @inbounds for i in rows
+            xi = x[i]
+            if isequal(xi, -0.0)
+                for k in 1:p
+                    A[i, k + 1] = xi^k
+                end
+                for k in 1:q
+                    A[i, p + k + 1] = -y[i] * xi^k
+                end
+            end
+        end
+    end
+    return
+end
+
+function __linear_rational_matrix!(A, x, y, p, q)
+    rows = axes(x, 1)
+    @inbounds @simd for i in rows
+        A[i, 1] = true
+    end
+    @inbounds for k in 1:p
+        @simd for i in rows
             A[i, k + 1] = x[i]^k
         end
-        @simd ivdep for k in 1:q
+    end
+    @inbounds for k in 1:q
+        @simd for i in rows
             A[i, p + 1 + k] = -y[i] * x[i]^k
         end
     end
